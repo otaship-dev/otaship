@@ -24,4 +24,4 @@ python3 -m venv .venv
 ## Reporting security issues
 
 Please do not open a public issue for security problems; contact the maintainers privately
-(see the repository's security policy) with a description and reproduction steps.
+(see [SECURITY.md](SECURITY.md)) with a description and reproduction steps.
