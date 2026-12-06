@@ -21,8 +21,19 @@ Publish over-the-air updates from your own machine to your own server.
 
 It works with stock `expo-updates`: no native changes, no custom client library.
 
+## Used in production
+
+otaship is extracted from the update server behind [Yaqeen](https://getyaqeen.com), a Quran
+and prayer app for Android and iOS. That server has delivered over-the-air updates to tens of
+thousands of devices on two channels since September 2026. otaship is a clean rewrite of it as a
+general-purpose package; the protocol handling, storage layout and rollout logic come from that
+production code.
+
+Running otaship in production? Open a pull request to add your app here.
+
 ## Contents
 
+- [Used in production](#used-in-production)
 - [Quickstart](#quickstart)
 - [App configuration](#app-configuration)
 - [Publishing](#publishing)
