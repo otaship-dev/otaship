@@ -126,6 +126,8 @@ class LocalStorage:
             st = path.stat()
         except FileNotFoundError:
             return None
+        except OSError as exc:
+            raise StorageError(f"cannot stat metadata {key}") from exc
         try:
             data = _read_json_cached(str(path), st.st_mtime_ns, st.st_size, st.st_ino)
         except FileNotFoundError:

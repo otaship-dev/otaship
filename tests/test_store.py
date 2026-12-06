@@ -268,3 +268,39 @@ def test_validate_update_doc_problems():
     text = " ".join(validate_update_doc(doc))
     for needle in ("unknown platform", "ios: must be an object", "id must be", "launchAsset key", "fileExtension"):
         assert needle in text
+
+
+def test_created_at_is_strictly_newer_at_millisecond_precision(client, dist, monkeypatch):
+    import datetime as dt
+
+    from expo_ota_server import store as store_mod
+
+    a = upload_and_register(client, dist)
+    admin(client, "activate", {"group": a["group"]})
+    idx = admin(client, "rollback", {"to": "embedded"})["index"]
+    t = parse_iso(idx["directive"]["commitTime"])
+    # the clock is a few microseconds past the directive, within the same millisecond
+    frozen = t + dt.timedelta(microseconds=400)
+
+    class _Clock(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return frozen
+
+    monkeypatch.setattr(store_mod.dt, "datetime", _Clock)
+    idx = admin(client, "activate", {"group": a["group"]})["index"]
+    doc = client.app.state.ctx.store.read_update(RUNTIME, "production", idx["active"])
+    assert parse_iso(doc["createdAt"]) > t
+
+
+def test_permission_error_is_storage_error(tmp_path, monkeypatch):
+    import pathlib as pl
+
+    s = LocalStorage(tmp_path)
+
+    def denied(self, *a, **k):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(pl.Path, "stat", denied)
+    with pytest.raises(StorageError):
+        s.read_json("updates/x.json")

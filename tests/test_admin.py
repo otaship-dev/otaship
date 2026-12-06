@@ -144,3 +144,10 @@ def test_unauthenticated_bodies_are_bounded(client):
     assert r.headers["location"] == "/admin?e=1"
     r = client.post("/admin/api/updates", content=chunks(), headers={**AUTH})
     assert r.status_code == 400  # streamed fine, then rejected as invalid JSON
+
+
+def test_too_many_form_fields_is_not_a_server_error(client):
+    body = "&".join(f"f{i}=x" for i in range(60)) + f"&token={TOKEN}"
+    r = client.post("/admin/login", content=body.encode(),
+                    headers={"content-type": "application/x-www-form-urlencoded"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/admin?e=1"

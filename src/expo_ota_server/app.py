@@ -102,14 +102,15 @@ def _json_response(obj: dict[str, Any], proto: int, ctx: Context, media: str,
     return Response(body, media_type=media, headers=headers)
 
 
-def negotiate(accept: str) -> str | None:
-    """Pick the response format from the Accept header: "multipart", "json" or None (406).
+_MULTIPART = "multipart/mixed"
+_JSON_TYPES = ("application/expo+json", "application/json")
 
-    expo-updates sends `multipart/mixed,application/expo+json,application/json`; ties prefer multipart.
-    """
+
+def accept_weights(accept: str) -> dict[str, float]:
+    """q-value of each media type we can produce, using the most specific matching Accept range."""
     if not accept.strip():
-        return "multipart"
-    scores: dict[str, float] = {}
+        return {_MULTIPART: 1.0, _JSON_TYPES[0]: 0.5, _JSON_TYPES[1]: 0.5}
+    ranges: list[tuple[str, float]] = []
     for item in accept.split(","):
         media, *params = (p.strip() for p in item.split(";"))
         q = 1.0
@@ -119,22 +120,32 @@ def negotiate(accept: str) -> str | None:
                     q = float(param[2:])
                 except ValueError:
                     q = 0.0
-        if q <= 0:
-            continue
-        media = media.lower()
-        if media in ("multipart/mixed", "multipart/*", "*/*"):
-            scores["multipart"] = max(scores.get("multipart", 0.0), q)
-        if media in ("application/expo+json", "application/json", "application/*", "*/*"):
-            scores["json"] = max(scores.get("json", 0.0), q)
-    if not scores:
-        return None
-    return max(scores, key=lambda k: (scores[k], k == "multipart"))
+        if media:
+            ranges.append((media.lower(), q))
+    weights = {}
+    for concrete in (_MULTIPART, *_JSON_TYPES):
+        kind = concrete.split("/")[0] + "/*"
+        best = None
+        for rank, pattern in enumerate((concrete, kind, "*/*")):
+            matches = [q for media, q in ranges if media == pattern]
+            if matches:
+                best = (rank, max(matches))
+                break
+        weights[concrete] = best[1] if best else 0.0
+    return weights
 
 
-def _no_update(proto: int, expect_signature: bool, ctx: Context, fmt: str = "multipart") -> Response:
+def negotiate(accept: str) -> str | None:
+    """Pick the response media type: multipart/mixed, a JSON type, or None (406). Ties prefer multipart."""
+    weights = accept_weights(accept)
+    best = max(weights, key=lambda m: (weights[m], m == _MULTIPART, m == _JSON_TYPES[0]))
+    return best if weights[best] > 0 else None
+
+
+def _no_update(proto: int, expect_signature: bool, ctx: Context, multipart_ok: bool = True) -> Response:
     # 204 is the cheapest "no update". A client that expects a signature rejects an empty
     # body, so protocol 1 clients with code signing get a signed noUpdateAvailable directive.
-    if proto >= 1 and expect_signature and ctx.signer.enabled and fmt == "multipart":
+    if proto >= 1 and expect_signature and ctx.signer.enabled and multipart_ok:
         return _multipart_response("directive", {"type": "noUpdateAvailable"}, ctx, {})
     return Response(status_code=204, headers={"expo-protocol-version": str(proto), "expo-sfv-version": "0",
                                               "cache-control": NO_STORE})
@@ -169,7 +180,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         current = (h.get("expo-current-update-id") or "").lower()
         embedded = (h.get("expo-embedded-update-id") or "").lower()
         expect_signature = bool(h.get("expo-expect-signature"))
-        fmt = negotiate(h.get("accept", "")) if proto >= 1 else "json"
+        fmt = negotiate(h.get("accept", "")) if proto >= 1 else "application/json"
+        multipart_ok = proto >= 1 and accept_weights(h.get("accept", ""))[_MULTIPART] > 0
         if fmt is None:
             return _error(406, "Accept must allow multipart/mixed or application/expo+json", proto)
 
@@ -194,15 +206,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except StorageError:
             return _error(503, "update metadata is temporarily unreadable", proto)
         if idx is None:
-            return _no_update(proto, expect_signature, ctx, fmt)
+            return _no_update(proto, expect_signature, ctx, multipart_ok)
 
         directive = idx.get("directive") or {}
         if directive.get("type") == "rollBackToEmbedded":
             # Protocol 0 has no directives. A device already running its embedded update
             # has nothing to roll back.
             if proto < 1 or (current and embedded and current == embedded):
-                return _no_update(proto, expect_signature, ctx, fmt)
-            if fmt != "multipart":
+                return _no_update(proto, expect_signature, ctx, multipart_ok)
+            if not multipart_ok:
                 return _error(406, "directives require Accept: multipart/mixed", proto)
             return _multipart_response("directive", {
                 "type": "rollBackToEmbedded",
@@ -211,18 +223,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         pdata = ((doc or {}).get("platforms") or {}).get(platform)
         if not doc or not pdata or (current and current == pdata["id"]):
-            return _no_update(proto, expect_signature, ctx, fmt)
+            return _no_update(proto, expect_signature, ctx, multipart_ok)
 
         extra = {"expoOtaServer": {"healthToken": client}} if client else None
         body = build_manifest(doc, platform, channel, _asset_base(ctx, request), extra)
         if client:
             ctx.telemetry.record_served(client=client, update_id=pdata["id"], group=doc["group"])
         headers = {"expo-manifest-filters": f'branchname="{channel}"'}
-        if fmt == "multipart":
+        if fmt == _MULTIPART:
             return _multipart_response("manifest", body, ctx, headers)
-        accept = h.get("accept", "").lower()
-        media = "application/expo+json" if proto >= 1 and "application/expo+json" in accept else "application/json"
-        return _json_response(body, proto, ctx, media, headers)
+        return _json_response(body, proto, ctx, fmt, headers)
 
     @app.get("/assets/{name}")
     def asset(name: str) -> Response:

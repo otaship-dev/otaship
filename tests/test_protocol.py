@@ -177,12 +177,15 @@ def test_v0_manifest_is_signed(make_client, signing, dist):
 def test_accept_negotiation(make_client, signing, dist):
     from expo_ota_server.app import negotiate
 
-    assert negotiate("") == "multipart"
-    assert negotiate("multipart/mixed,application/expo+json,application/json") == "multipart"
-    assert negotiate("application/expo+json") == "json"
-    assert negotiate("multipart/mixed;q=0.5, application/json") == "json"
+    assert negotiate("") == "multipart/mixed"
+    assert negotiate("multipart/mixed,application/expo+json,application/json") == "multipart/mixed"
+    assert negotiate("application/expo+json") == "application/expo+json"
+    assert negotiate("multipart/mixed;q=0.5, application/json") == "application/json"
     assert negotiate("text/html") is None
     assert negotiate("multipart/mixed;q=0, application/json;q=bad") is None
+    # the most specific range wins: an explicit q=0 is not overridden by */*
+    assert negotiate("multipart/mixed;q=0, */*;q=0.5") == "application/expo+json"
+    assert negotiate("application/json, application/expo+json;q=0") == "application/json"
 
     client = make_client(signing_key_path=signing["key_path"])
     upd = upload_and_register(client, dist)
@@ -194,3 +197,6 @@ def test_accept_negotiation(make_client, signing, dist):
     assert check(client, accept="text/html").status_code == 406
     admin(client, "rollback", {"to": "embedded"})
     assert check(client, accept="application/json").status_code == 406
+    # multipart is acceptable (just less preferred): the directive is still delivered
+    r = check(client, accept="application/json, multipart/mixed;q=0.5")
+    assert json.loads(parse_multipart(r)["directive"][1])["type"] == "rollBackToEmbedded"

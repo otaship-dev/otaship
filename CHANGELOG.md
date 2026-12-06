@@ -12,7 +12,8 @@ All notable changes to this project are documented here. The format follows
 - Protocol 0 manifests are signed (`expo-signature` response header).
 - Unreadable metadata fails the request instead of being treated as empty state.
 - Auto-rollback re-checks the rollout opt-in under the channel lock.
-- Response format follows the `Accept` header (multipart or `application/expo+json`, else 406).
+- Response format follows the `Accept` header with RFC 9110 specificity (multipart or JSON, else 406).
+- `createdAt` ordering is compared at the millisecond precision sent on the wire.
 
 ## [0.1.0]
 

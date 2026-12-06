@@ -198,7 +198,7 @@ class UpdateStore:
                 raise Conflict(clash)
             # createdAt is the commit time on the device; clients only move forward, so the
             # server guarantees a strictly increasing order on the channel from its own clock.
-            now = dt.datetime.now(dt.timezone.utc)
+            now = _now_ms()
             newest = self._newest_created_at(runtime, channel, exclude=group)
             if newest is not None and now <= newest:
                 now = newest + dt.timedelta(milliseconds=1)
@@ -226,7 +226,7 @@ class UpdateStore:
         doc["group"] = new_id()
         newest = max((t for t in (self._newest_created_at(src["runtimeVersion"], channel), floor) if t),
                      default=None)
-        now = dt.datetime.now(dt.timezone.utc)
+        now = _now_ms()
         if newest is not None and now <= newest:
             now = newest + dt.timedelta(milliseconds=1)
         doc["createdAt"] = iso(now)
@@ -438,6 +438,12 @@ class UpdateStore:
                 "republishOf": d.get("republishOf"), "git": d.get("git"),
             } for d in groups],
         }
+
+
+def _now_ms() -> dt.datetime:
+    """Current time truncated to the millisecond precision of createdAt (so comparisons match the wire)."""
+    now = dt.datetime.now(dt.timezone.utc)
+    return now.replace(microsecond=now.microsecond // 1000 * 1000)
 
 
 def _expect(idx: dict[str, Any], expected_active: str | None, expected_candidate: str | None) -> None:

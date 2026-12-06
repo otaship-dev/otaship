@@ -32,5 +32,8 @@ async def read_form(request: Request, limit: int = 16 * 1024) -> dict[str, str]:
     if ctype != "application/x-www-form-urlencoded":
         return {}
     raw = await read_limited(request, limit)
-    parsed = parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True, max_num_fields=50)
+    try:
+        parsed = parse_qs(raw.decode("utf-8", "replace"), keep_blank_values=True, max_num_fields=50)
+    except ValueError:
+        return {}
     return {k: v[0] for k, v in parsed.items()}
