@@ -6,9 +6,9 @@ Every request is a JSON POST::
 
 with headers
 
-    X-Expo-OTA-Event: promote
-    X-Expo-OTA-Timestamp: 1700000000
-    X-Expo-OTA-Signature: sha256=<hex hmac of "<timestamp>.<raw body>">
+    X-Otaship-Event: promote
+    X-Otaship-Timestamp: 1700000000
+    X-Otaship-Signature: sha256=<hex hmac of "<timestamp>.<raw body>">
 
 Verify by recomputing the HMAC with the shared secret over ``f"{timestamp}.{body}"``,
 comparing in constant time and rejecting old timestamps (replay protection).

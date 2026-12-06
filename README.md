@@ -199,8 +199,8 @@ export OTASHIP_WEBHOOK_SECRET="long random string"
 
 Events: `publish`, `activate`, `stage`, `promote`, `abort`, `rollback`, `rollback_embedded`,
 `auto_rollback`. Body: `{"event": ..., "timestamp": ..., "data": {...}}`. Headers:
-`X-Expo-OTA-Event`, `X-Expo-OTA-Timestamp`, and
-`X-Expo-OTA-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>">`. Verify in constant time
+`X-Otaship-Event`, `X-Otaship-Timestamp`, and
+`X-Otaship-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>">`. Verify in constant time
 and reject old timestamps; `otaship.webhooks.verify` is a reference implementation.
 Delivery is asynchronous, best effort, 3 attempts.
 
