@@ -1,5 +1,10 @@
 # otaship
 
+[![CI](https://github.com/otaship-dev/otaship/actions/workflows/ci.yml/badge.svg)](https://github.com/otaship-dev/otaship/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/otaship.svg)](https://pypi.org/project/otaship/)
+[![Python](https://img.shields.io/pypi/pyversions/otaship.svg)](https://pypi.org/project/otaship/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A small, self-hosted update server for Expo / React Native apps that speaks the
 [`expo-updates` protocol](https://docs.expo.dev/technical-specs/expo-updates-1/).
 Publish over-the-air updates from your own machine to your own server.

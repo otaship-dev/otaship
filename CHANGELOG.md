@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-06
+
+First public release.
+
 ### Fixed (pre-release review)
 - Assets are served with `Content-Security-Policy: sandbox` so uploaded HTML/SVG cannot script the dashboard origin.
 - Unauthenticated bodies (`/health`, dashboard forms) are size-limited while streaming.

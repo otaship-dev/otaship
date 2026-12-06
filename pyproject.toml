@@ -33,6 +33,12 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.5"]
 
+[project.urls]
+Homepage = "https://github.com/otaship-dev/otaship"
+Repository = "https://github.com/otaship-dev/otaship"
+Issues = "https://github.com/otaship-dev/otaship/issues"
+Changelog = "https://github.com/otaship-dev/otaship/blob/main/CHANGELOG.md"
+
 [project.scripts]
 otaship = "otaship.cli:main"
 
