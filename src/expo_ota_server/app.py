@@ -17,10 +17,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from . import __version__
+from .bodies import BodyTooLarge, read_limited
 from .config import Settings
 from .guard import RolloutGuard
 from .protocol import Signer, build_manifest, dumps, multipart
-from .storage import LocalStorage, Storage
+from .storage import LocalStorage, Storage, StorageError
 from .store import UpdateStore
 from .telemetry import Telemetry
 from .validation import PLATFORMS, UUID_RE, valid_blob_name, valid_channel, valid_runtime
@@ -30,6 +31,9 @@ log = logging.getLogger("expo_ota_server")
 
 NO_STORE = "private, no-store, max-age=0"
 IMMUTABLE = "public, max-age=31536000, immutable"
+# Assets share the origin with /admin: never let an uploaded HTML/SVG file run script there.
+ASSET_HEADERS = {"cache-control": IMMUTABLE, "content-security-policy": "sandbox; default-src 'none'",
+                 "x-content-type-options": "nosniff"}
 _TOKEN_CHARS = frozenset("0123456789abcdef")
 
 
@@ -90,10 +94,47 @@ def _multipart_response(name: str, obj: dict[str, Any], ctx: Context, extra_head
     return Response(payload, media_type=f"multipart/mixed; boundary={boundary}", headers=headers)
 
 
-def _no_update(proto: int, expect_signature: bool, ctx: Context) -> Response:
+def _json_response(obj: dict[str, Any], proto: int, ctx: Context, media: str,
+                   extra_headers: dict[str, str]) -> Response:
+    body = dumps(obj)
+    headers = {"expo-protocol-version": str(proto), "expo-sfv-version": "0", "cache-control": NO_STORE,
+               **ctx.signer.headers_for(body), **extra_headers}
+    return Response(body, media_type=media, headers=headers)
+
+
+def negotiate(accept: str) -> str | None:
+    """Pick the response format from the Accept header: "multipart", "json" or None (406).
+
+    expo-updates sends `multipart/mixed,application/expo+json,application/json`; ties prefer multipart.
+    """
+    if not accept.strip():
+        return "multipart"
+    scores: dict[str, float] = {}
+    for item in accept.split(","):
+        media, *params = (p.strip() for p in item.split(";"))
+        q = 1.0
+        for param in params:
+            if param.lower().startswith("q="):
+                try:
+                    q = float(param[2:])
+                except ValueError:
+                    q = 0.0
+        if q <= 0:
+            continue
+        media = media.lower()
+        if media in ("multipart/mixed", "multipart/*", "*/*"):
+            scores["multipart"] = max(scores.get("multipart", 0.0), q)
+        if media in ("application/expo+json", "application/json", "application/*", "*/*"):
+            scores["json"] = max(scores.get("json", 0.0), q)
+    if not scores:
+        return None
+    return max(scores, key=lambda k: (scores[k], k == "multipart"))
+
+
+def _no_update(proto: int, expect_signature: bool, ctx: Context, fmt: str = "multipart") -> Response:
     # 204 is the cheapest "no update". A client that expects a signature rejects an empty
     # body, so protocol 1 clients with code signing get a signed noUpdateAvailable directive.
-    if proto >= 1 and expect_signature and ctx.signer.enabled:
+    if proto >= 1 and expect_signature and ctx.signer.enabled and fmt == "multipart":
         return _multipart_response("directive", {"type": "noUpdateAvailable"}, ctx, {})
     return Response(status_code=204, headers={"expo-protocol-version": str(proto), "expo-sfv-version": "0",
                                               "cache-control": NO_STORE})
@@ -128,6 +169,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         current = (h.get("expo-current-update-id") or "").lower()
         embedded = (h.get("expo-embedded-update-id") or "").lower()
         expect_signature = bool(h.get("expo-expect-signature"))
+        fmt = negotiate(h.get("accept", "")) if proto >= 1 else "json"
+        if fmt is None:
+            return _error(406, "Accept must allow multipart/mixed or application/expo+json", proto)
 
         if platform not in PLATFORMS:
             return _error(400, "expo-platform must be 'android' or 'ios'", proto)
@@ -140,39 +184,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if client and current:
             ctx.telemetry.record_check(client=client, runtime=runtime, channel=channel, platform=platform,
                                        current=current)
-        idx = ctx.store.read_index(runtime, channel)
+        try:
+            idx = ctx.store.read_index(runtime, channel)
+            if idx is not None and (idx.get("candidate") or {}).get("auto_rollback"):
+                ctx.guard.maybe_evaluate(runtime, channel)
+                idx = ctx.store.read_index(runtime, channel) or idx
+            group = ctx.store.pick_group(idx, h.get("eas-client-id") or "") if idx else None
+            doc = ctx.store.read_update(runtime, channel, group) if group else None
+        except StorageError:
+            return _error(503, "update metadata is temporarily unreadable", proto)
         if idx is None:
-            return _no_update(proto, expect_signature, ctx)
-        if (idx.get("candidate") or {}).get("auto_rollback"):
-            ctx.guard.maybe_evaluate(runtime, channel)
-            idx = ctx.store.read_index(runtime, channel) or idx
+            return _no_update(proto, expect_signature, ctx, fmt)
 
         directive = idx.get("directive") or {}
         if directive.get("type") == "rollBackToEmbedded":
             # Protocol 0 has no directives. A device already running its embedded update
             # has nothing to roll back.
             if proto < 1 or (current and embedded and current == embedded):
-                return _no_update(proto, expect_signature, ctx)
+                return _no_update(proto, expect_signature, ctx, fmt)
+            if fmt != "multipart":
+                return _error(406, "directives require Accept: multipart/mixed", proto)
             return _multipart_response("directive", {
                 "type": "rollBackToEmbedded",
                 "parameters": {"commitTime": directive.get("commitTime")},
             }, ctx, {})
 
-        group = ctx.store.pick_group(idx, h.get("eas-client-id") or "")
-        doc = ctx.store.read_update(runtime, channel, group) if group else None
         pdata = ((doc or {}).get("platforms") or {}).get(platform)
         if not doc or not pdata or (current and current == pdata["id"]):
-            return _no_update(proto, expect_signature, ctx)
+            return _no_update(proto, expect_signature, ctx, fmt)
 
         extra = {"expoOtaServer": {"healthToken": client}} if client else None
         body = build_manifest(doc, platform, channel, _asset_base(ctx, request), extra)
         if client:
             ctx.telemetry.record_served(client=client, update_id=pdata["id"], group=doc["group"])
         headers = {"expo-manifest-filters": f'branchname="{channel}"'}
-        if proto >= 1:
+        if fmt == "multipart":
             return _multipart_response("manifest", body, ctx, headers)
-        return Response(dumps(body), media_type="application/json", headers={
-            "expo-protocol-version": "0", "expo-sfv-version": "0", "cache-control": NO_STORE, **headers})
+        accept = h.get("accept", "").lower()
+        media = "application/expo+json" if proto >= 1 and "application/expo+json" in accept else "application/json"
+        return _json_response(body, proto, ctx, media, headers)
 
     @app.get("/assets/{name}")
     def asset(name: str) -> Response:
@@ -183,13 +233,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return JSONResponse({"error": "not found"}, status_code=404)
         media = "application/javascript" if name.endswith(".js") else (
             mimetypes.guess_type(name)[0] or "application/octet-stream")
-        return FileResponse(path, media_type=media, headers={"cache-control": IMMUTABLE})
+        return FileResponse(path, media_type=media, headers=ASSET_HEADERS)
 
     @app.post("/health", status_code=204)
     async def launch_health(request: Request) -> Response:
         """Explicit launch confirmation sent by the app (see README, "Auto-rollback")."""
-        raw = await request.body()
-        if len(raw) > 4096:
+        try:
+            raw = await read_limited(request, 4096)
+        except BodyTooLarge:
             return Response(status_code=413)
         try:
             data = json.loads(raw or b"{}")

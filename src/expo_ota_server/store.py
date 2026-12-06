@@ -220,10 +220,12 @@ class UpdateStore:
                         return f"update id {pid} is already used by group {other['group']}; generate a new id"
         return None
 
-    def _republish(self, src: dict[str, Any], channel: str, reason: str) -> dict[str, Any]:
+    def _republish(self, src: dict[str, Any], channel: str, reason: str,
+                   floor: dt.datetime | None = None) -> dict[str, Any]:
         doc = copy.deepcopy(src)
         doc["group"] = new_id()
-        newest = self._newest_created_at(src["runtimeVersion"], channel)
+        newest = max((t for t in (self._newest_created_at(src["runtimeVersion"], channel), floor) if t),
+                     default=None)
         now = dt.datetime.now(dt.timezone.utc)
         if newest is not None and now <= newest:
             now = newest + dt.timedelta(milliseconds=1)
@@ -237,7 +239,8 @@ class UpdateStore:
     # ---- activation ----------------------------------------------------------
     def activate(self, runtime: str, channel: str, group: str, *, actor: str = "admin", reason: str = "",
                  expected_active: str | None = None, expected_candidate: str | None = None,
-                 force_republish: bool = False, action: str = "activate") -> dict[str, Any]:
+                 force_republish: bool = False, action: str = "activate",
+                 require_auto_rollback: bool = False) -> dict[str, Any]:
         """Make `group` the active update. Activating an older group re-publishes it."""
         if not (valid_runtime(runtime) and valid_channel(channel) and valid_uuid(group)):
             raise StoreError("invalid runtime, channel or group")
@@ -248,6 +251,8 @@ class UpdateStore:
         with self.storage.lock(_key(runtime, channel)):
             idx = self.read_index(runtime, channel) or empty_index()
             _expect(idx, expected_active, expected_candidate)
+            if require_auto_rollback and not (idx.get("candidate") or {}).get("auto_rollback"):
+                raise Conflict("auto-rollback was disabled for this rollout", index=idx)
             candidate = (idx.get("candidate") or {}).get("group")
             if candidate and candidate != group:
                 # Activating anything other than the candidate cancels the rollout: devices
@@ -255,8 +260,13 @@ class UpdateStore:
                 force_republish = True
             previous_active = idx.get("active")
             republish_of = None
-            if (previous_active != group or force_republish) and not self._is_newest(runtime, channel, doc):
-                doc = self._republish(doc, channel, "republish" if action == "activate" else action)
+            # After rollBackToEmbedded, expo-updates stamps the embedded update with the
+            # directive's commitTime, so the next update must be newer than that too.
+            directive_time = parse_iso((idx.get("directive") or {}).get("commitTime"))
+            stale = directive_time is not None and (parse_iso(doc.get("createdAt")) or directive_time) <= directive_time
+            if ((previous_active != group or force_republish) and not self._is_newest(runtime, channel, doc)) or stale:
+                doc = self._republish(doc, channel, "republish" if action == "activate" else action,
+                                      floor=directive_time)
                 self.storage.write_json(_key(runtime, channel, doc["group"], "update.json"), doc)
                 republish_of, group = group, doc["group"]
             new_idx = {
@@ -369,7 +379,7 @@ class UpdateStore:
                              expected_active=cand.get("base_active"), expected_candidate=group, action="promote")
 
     def abort(self, runtime: str, channel: str, group: str, *, actor: str = "admin", reason: str = "",
-              action: str = "abort") -> dict[str, Any]:
+              action: str = "abort", require_auto_rollback: bool = False) -> dict[str, Any]:
         """Cancel a rollout: re-publish the active group with a newer stamp so devices on the candidate return."""
         idx = self.read_index(runtime, channel) or {}
         cand = idx.get("candidate") or {}
@@ -380,7 +390,7 @@ class UpdateStore:
             raise StoreError("there is no active update to return to")
         return self.activate(runtime, channel, active, actor=actor, reason=reason or f"abort rollout of {group}",
                              expected_active=active, expected_candidate=group, force_republish=True,
-                             action=action)
+                             action=action, require_auto_rollback=require_auto_rollback)
 
     # ---- serving -------------------------------------------------------------
     @staticmethod

@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed (pre-release review)
+- Assets are served with `Content-Security-Policy: sandbox` so uploaded HTML/SVG cannot script the dashboard origin.
+- Unauthenticated bodies (`/health`, dashboard forms) are size-limited while streaming.
+- Re-activating an update after `rollBackToEmbedded` re-publishes it newer than the directive.
+- Protocol 0 manifests are signed (`expo-signature` response header).
+- Unreadable metadata fails the request instead of being treated as empty state.
+- Auto-rollback re-checks the rollout opt-in under the channel lock.
+- Response format follows the `Accept` header (multipart or `application/expo+json`, else 406).
+
 ## [0.1.0]
 
 ### Added

@@ -9,7 +9,7 @@ from collections import Counter
 import pytest
 
 from conftest import RUNTIME, admin, check, upload_and_register
-from expo_ota_server.storage import LocalStorage
+from expo_ota_server.storage import LocalStorage, StorageError
 from expo_ota_server.store import UpdateStore, rollout_bucket
 from expo_ota_server.validation import parse_iso, validate_update_doc
 
@@ -202,10 +202,58 @@ def test_read_json_returns_copies(tmp_path):
     assert s.read_json("updates/a.json") == {"x": [1]}
 
 
-def test_corrupt_json_reads_as_missing(tmp_path):
+def test_corrupt_json_is_an_error_not_missing(tmp_path):
     s = LocalStorage(tmp_path)
     (tmp_path / "updates" / "bad.json").write_text("{not json")
-    assert s.read_json("updates/bad.json") is None
+    with pytest.raises(StorageError):
+        s.read_json("updates/bad.json")
+    (tmp_path / "updates" / "list.json").write_text("[]")
+    with pytest.raises(StorageError):
+        s.read_json("updates/list.json")
+    assert s.read_json("updates/missing.json") is None
+
+
+def test_unreadable_index_is_never_overwritten(client, dist):
+    from conftest import AUTH
+
+    a = upload_and_register(client, dist)
+    admin(client, "activate", {"group": a["group"]})
+    path = client.app.state.ctx.settings.data_dir / "updates" / RUNTIME / "production" / "index.json"
+    path.write_text('{"active": "trunc')
+    r = client.post(f"/admin/api/channels/{RUNTIME}/production/activate", json={"group": a["group"]}, headers=AUTH)
+    assert r.status_code == 500 and r.json()["code"] == "storage_error"
+    r = client.post(f"/admin/api/channels/{RUNTIME}/production/rollback", json={"to": "embedded"}, headers=AUTH)
+    assert r.status_code == 500
+    assert path.read_text() == '{"active": "trunc'  # untouched
+    assert check(client).status_code == 503
+
+
+def test_reactivating_after_embedded_rollback_is_newer_than_directive(client, dist):
+    a = upload_and_register(client, dist)
+    admin(client, "activate", {"group": a["group"]})
+    idx = admin(client, "rollback", {"to": "embedded"})["index"]
+    commit_time = parse_iso(idx["directive"]["commitTime"])
+    idx = admin(client, "activate", {"group": a["group"]})["index"]
+    assert idx["active"] != a["group"] and idx["history"][0]["republish_of"] == a["group"]
+    assert idx["directive"] is None
+    r = check(client)
+    from conftest import parse_multipart
+
+    manifest = json.loads(parse_multipart(r)["manifest"][1])
+    assert parse_iso(manifest["createdAt"]) > commit_time
+
+
+def test_guard_abort_respects_disabled_auto_rollback(client, dist, dist2):
+    a = upload_and_register(client, dist)
+    admin(client, "activate", {"group": a["group"]})
+    b = upload_and_register(client, dist2)
+    admin(client, "stage", {"group": b["group"], "percent": 10, "auto_rollback": False})
+    store = client.app.state.ctx.store
+    from expo_ota_server.store import Conflict
+
+    with pytest.raises(Conflict):
+        store.abort(RUNTIME, "production", b["group"], action="auto_rollback", require_auto_rollback=True)
+    assert store.read_index(RUNTIME, "production")["candidate"]["group"] == b["group"]
 
 
 def test_validate_update_doc_problems():

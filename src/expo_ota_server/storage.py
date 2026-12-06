@@ -31,6 +31,10 @@ from .validation import valid_blob_name
 
 log = logging.getLogger("expo_ota_server")
 
+class StorageError(OSError):
+    """Metadata exists but cannot be read or parsed. Never treated as "missing"."""
+
+
 _KEY_PART_OK = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
 
 
@@ -124,9 +128,13 @@ class LocalStorage:
             return None
         try:
             data = _read_json_cached(str(path), st.st_mtime_ns, st.st_size, st.st_ino)
-        except (OSError, ValueError):
-            log.warning("could not read %s", path, exc_info=True)
+        except FileNotFoundError:
             return None
+        except (OSError, ValueError) as exc:
+            log.error("could not read %s", path, exc_info=True)
+            raise StorageError(f"unreadable metadata {key}") from exc
+        if not isinstance(data, dict):
+            raise StorageError(f"metadata {key} is not a JSON object")
         # Callers get a deep copy so they can never mutate the cached object.
         return json.loads(json.dumps(data))
 

@@ -13,8 +13,10 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
-from .store import StoreError, sha256_b64url
-from .validation import MD5_RE, valid_blob_name, valid_channel, valid_runtime
+from .bodies import BodyTooLarge, read_form, read_limited
+from .storage import StorageError
+from .store import StoreError
+from .validation import valid_blob_name, valid_channel, valid_runtime
 
 if TYPE_CHECKING:
     from .app import Context
@@ -22,7 +24,6 @@ if TYPE_CHECKING:
 MIN_TOKEN_LEN = 16
 SESSION_COOKIE = "expo_ota_session"
 SESSION_TTL = 12 * 3600
-_CHUNK = 1024 * 1024
 
 
 class AdminError(Exception):
@@ -48,9 +49,10 @@ def _require_bearer(ctx: Context, request: Request) -> None:
 
 
 async def _json_body(request: Request, limit: int) -> dict[str, Any]:
-    raw = await request.body()
-    if len(raw) > limit:
-        raise AdminError(413, f"request body larger than {limit} bytes")
+    try:
+        raw = await read_limited(request, limit)
+    except BodyTooLarge as exc:
+        raise AdminError(413, str(exc)) from exc
     try:
         data = json.loads(raw or b"{}")
     except ValueError as exc:
@@ -99,6 +101,13 @@ def csrf_token(ctx: Context, cookie: str) -> str:
     return hmac.new(_session_key(ctx), b"csrf|" + cookie.encode(), hashlib.sha256).hexdigest()
 
 
+async def _form_or_empty(request: Request) -> dict[str, str]:
+    try:
+        return await read_form(request)
+    except BodyTooLarge:
+        return {}
+
+
 def _same_origin(request: Request) -> bool:
     origin = request.headers.get("origin") or request.headers.get("referer")
     if not origin:
@@ -122,6 +131,16 @@ def register_admin(app: FastAPI, ctx: Context) -> None:  # noqa: C901 - route ta
         if exc.index is not None:
             body["state"] = {k: exc.index.get(k) for k in ("active", "previous", "candidate", "directive")}
         return JSONResponse(body, status_code=exc.status, headers={"cache-control": "no-store"})
+
+    @app.exception_handler(StorageError)
+    async def _storage_error(_request: Request, exc: StorageError) -> JSONResponse:
+        # Unreadable metadata: refuse to act rather than rebuild state from scratch.
+        return JSONResponse({"error": "storage read failed; nothing was changed", "code": "storage_error"},
+                            status_code=500, headers={"cache-control": "no-store"})
+
+    @app.exception_handler(BodyTooLarge)
+    async def _too_large(_request: Request, exc: BodyTooLarge) -> JSONResponse:
+        return JSONResponse({"error": str(exc), "code": "too_large"}, status_code=413)
 
     # -- blobs --
     @app.post("/admin/api/blobs/missing")
@@ -228,7 +247,7 @@ def register_admin(app: FastAPI, ctx: Context) -> None:  # noqa: C901 - route ta
 
     @app.post("/admin/login")
     async def login(request: Request) -> Response:
-        form = await request.form()
+        form = await _form_or_empty(request)
         if not _same_origin(request) or not _token_ok(ctx, str(form.get("token") or "")):
             return RedirectResponse("/admin?e=1", status_code=303)
         resp = RedirectResponse("/admin", status_code=303)
@@ -245,7 +264,7 @@ def register_admin(app: FastAPI, ctx: Context) -> None:  # noqa: C901 - route ta
     @app.post("/admin/action")
     async def dashboard_action(request: Request) -> Response:
         cookie = _session(request)
-        form = await request.form()
+        form = await _form_or_empty(request)
         if cookie is None or not _same_origin(request) or not hmac.compare_digest(
                 csrf_token(ctx, cookie), str(form.get("csrf") or "")):
             return Response("forbidden", status_code=403, headers=page_headers)
@@ -298,4 +317,3 @@ def _dispatch(ctx: Context, runtime: str, channel: str, action: str, data: dict[
     raise AdminError(404, f"unknown action {action!r}")
 
 
-__all__ = ["MD5_RE", "register_admin", "sha256_b64url"]

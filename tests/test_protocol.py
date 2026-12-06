@@ -153,3 +153,44 @@ def test_asset_route_rejects_traversal(client):
 def test_admin_requires_auth_for_manifest_unrelated(client):
     assert client.get("/admin/api/channels").status_code == 401
     assert client.get("/admin/api/channels", headers=AUTH).status_code == 200
+
+
+def test_assets_are_sandboxed(client):
+    import hashlib
+
+    data = b"<svg onload=alert(1)>"
+    name = hashlib.md5(data).hexdigest() + ".svg"
+    assert client.put(f"/admin/api/blobs/{name}", content=data, headers=AUTH).status_code == 200
+    r = client.get(f"/assets/{name}")
+    assert r.headers["content-security-policy"].startswith("sandbox")
+    assert r.headers["x-content-type-options"] == "nosniff"
+
+
+def test_v0_manifest_is_signed(make_client, signing, dist):
+    client = make_client(signing_key_path=signing["key_path"])
+    upd = upload_and_register(client, dist)
+    admin(client, "activate", {"group": upd["group"]})
+    r = check(client, proto=0, expo_expect_signature="sig")
+    _verify(signing["public"], r.headers["expo-signature"], r.content)
+
+
+def test_accept_negotiation(make_client, signing, dist):
+    from expo_ota_server.app import negotiate
+
+    assert negotiate("") == "multipart"
+    assert negotiate("multipart/mixed,application/expo+json,application/json") == "multipart"
+    assert negotiate("application/expo+json") == "json"
+    assert negotiate("multipart/mixed;q=0.5, application/json") == "json"
+    assert negotiate("text/html") is None
+    assert negotiate("multipart/mixed;q=0, application/json;q=bad") is None
+
+    client = make_client(signing_key_path=signing["key_path"])
+    upd = upload_and_register(client, dist)
+    admin(client, "activate", {"group": upd["group"]})
+    r = check(client, accept="application/expo+json")
+    assert r.headers["content-type"].startswith("application/expo+json")
+    assert r.json()["id"] == upd["platforms"]["android"]["id"]
+    _verify(signing["public"], r.headers["expo-signature"], r.content)
+    assert check(client, accept="text/html").status_code == 406
+    admin(client, "rollback", {"to": "embedded"})
+    assert check(client, accept="application/json").status_code == 406

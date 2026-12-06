@@ -79,6 +79,8 @@ with a request header. `expo-ota init` prints this snippet for you.
 - **Runtime version**: the server only serves updates published for the runtime version the build
   reports. `expo-ota publish` reads a string `runtimeVersion` from your expo config; with a policy
   (`appVersion`, `fingerprint`, ...) pass the resolved value with `--runtime-version`.
+- Responses follow the `Accept` header: multipart (the `expo-updates` default) or
+  `application/expo+json` for JSON-only clients (directives need multipart; otherwise `406`).
 - The manifest URL also accepts `?platform=`, `?runtime-version=` and `?channel=` query parameters
   as fallbacks, which is handy for debugging with `curl`.
 
@@ -237,6 +239,8 @@ native build, so a new certificate requires a new build. The key file is re-read
 location /assets/ {
     alias /var/lib/expo-ota/blobs/;
     add_header Cache-Control "public, max-age=31536000, immutable";
+    add_header Content-Security-Policy "sandbox; default-src 'none'";   # assets share the /admin origin
+    add_header X-Content-Type-Options nosniff;
     types { application/javascript js; }
     try_files $uri =404;
 }
@@ -303,6 +307,11 @@ A factual summary as of writing; EAS Update changes over time, so check
 - Rollout targeting is by percentage only. Targeting by app version or other headers is on the roadmap.
 - Telemetry (adoption, health) is per-installation SQLite and best effort; it is not analytics.
 - Web (`expo export --platform web`) is not served; this is for native iOS/Android updates.
+- Auto-rollback trusts `eas-client-id`, which devices do not authenticate. Someone who can send many
+  update checks with invented client ids can make a rollout look unhealthy and trigger an abort. The
+  abort only returns devices to the previous known-good update, but if that matters for you, keep
+  `MIN_DEVICES` high, rate-limit `/manifest` per IP at your proxy, or leave auto-rollback off and
+  watch the health ratio in the dashboard instead.
 - `/health` is unauthenticated by design (it can only confirm a serve the server already made); put
   normal request-rate limits in front of the server.
 

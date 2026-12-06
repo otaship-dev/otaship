@@ -78,7 +78,7 @@ class RolloutGuard:
         log.warning("%s/%s %s", runtime, channel, reason)
         try:
             return self.store.abort(runtime, channel, cand["group"], actor="auto-rollback", reason=reason,
-                                    action="auto_rollback")
+                                    action="auto_rollback", require_auto_rollback=True)
         except Conflict:
             return None  # promoted/aborted concurrently: nothing to do
         except StoreError:

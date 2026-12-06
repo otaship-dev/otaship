@@ -128,3 +128,19 @@ def test_dashboard_actions_need_csrf_and_same_origin(client, dist, dist2):
 def test_dashboard_empty_state(client):
     _login(client)
     assert "No updates published yet" in client.get("/admin").text
+
+
+def test_unauthenticated_bodies_are_bounded(client):
+    def chunks():
+        for _ in range(100):
+            yield b"x" * 1024
+
+    assert client.post("/health", content=chunks()).status_code == 413  # no Content-Length
+    r = client.post("/admin/login", content=b"token=" + b"a" * 100_000,
+                    headers={"content-type": "application/x-www-form-urlencoded"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/admin?e=1"
+    r = client.post("/admin/login", content=b"token=" + TOKEN.encode(), headers={"content-type": "text/plain"},
+                    follow_redirects=False)
+    assert r.headers["location"] == "/admin?e=1"
+    r = client.post("/admin/api/updates", content=chunks(), headers={**AUTH})
+    assert r.status_code == 400  # streamed fine, then rejected as invalid JSON
