@@ -12,5 +12,5 @@ build/
 data/
 keys/
 *.pem
-.expo-ota.json
+.otaship.json
 .omc/

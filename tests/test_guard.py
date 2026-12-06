@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 
 from conftest import AUTH, RUNTIME, admin, check, upload_and_register
-from expo_ota_server.telemetry import Telemetry
+from otaship.telemetry import Telemetry
 
 
 def _staged(client, dist, dist2, **extra):

@@ -26,7 +26,7 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-log = logging.getLogger("expo_ota_server")
+log = logging.getLogger("otaship")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS served (

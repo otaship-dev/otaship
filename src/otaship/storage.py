@@ -29,7 +29,7 @@ from typing import Any, BinaryIO, Protocol
 
 from .validation import valid_blob_name
 
-log = logging.getLogger("expo_ota_server")
+log = logging.getLogger("otaship")
 
 class StorageError(OSError):
     """Metadata exists but cannot be read or parsed. Never treated as "missing"."""

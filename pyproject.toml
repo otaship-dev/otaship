@@ -3,14 +3,14 @@ requires = ["hatchling>=1.21"]
 build-backend = "hatchling.build"
 
 [project]
-name = "expo-ota-server"
+name = "otaship"
 version = "0.1.0"
 description = "Self-hosted update server for Expo apps (expo-updates protocol) with staged rollouts, auto-rollback and a built-in dashboard."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
-authors = [{ name = "expo-ota-server contributors" }]
+authors = [{ name = "otaship contributors" }]
 keywords = ["expo", "expo-updates", "ota", "react-native", "self-hosted", "code-push"]
 classifiers = [
   "Development Status :: 4 - Beta",
@@ -34,17 +34,17 @@ dependencies = [
 dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.5"]
 
 [project.scripts]
-expo-ota = "expo_ota_server.cli:main"
+otaship = "otaship.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/expo_ota_server"]
+packages = ["src/otaship"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
 
 [tool.coverage.run]
-source = ["expo_ota_server"]
+source = ["otaship"]
 branch = true
 
 [tool.ruff]

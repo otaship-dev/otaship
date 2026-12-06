@@ -35,13 +35,13 @@ def _page(title: str, body: str) -> str:
 
 def render_login(*, enabled: bool, error: bool) -> str:
     if not enabled:
-        inner = "<p>The dashboard is disabled. Set <code>EXPO_OTA_ADMIN_TOKEN</code> (16+ characters).</p>"
+        inner = "<p>The dashboard is disabled. Set <code>OTASHIP_ADMIN_TOKEN</code> (16+ characters).</p>"
     else:
         err = '<p class="pill bad">Invalid token</p>' if error else ""
         inner = (f'{err}<form method="post" action="/admin/login"><label>Admin token'
                  f'<input type="password" name="token" autocomplete="current-password" required></label>'
                  f"<button>Sign in</button></form>")
-    return _page("expo-ota-server", f'<section class="login"><h2>expo-ota-server</h2>{inner}</section>')
+    return _page("otaship", f'<section class="login"><h2>otaship</h2>{inner}</section>')
 
 
 def _short(group: str | None) -> str:
@@ -151,13 +151,13 @@ def _channel_section(ctx: Context, runtime: str, channel: str, csrf: str) -> str
 
 def render_dashboard(ctx: Context, csrf: str, notice: str = "") -> str:
     channels = ctx.store.channels()
-    body = [f'<header><h1>expo-ota-server</h1><form method="post" action="/admin/logout">'
+    body = [f'<header><h1>otaship</h1><form method="post" action="/admin/logout">'
             f'<input type="hidden" name="csrf" value="{escape(csrf)}"><button>Sign out</button></form></header><main>']
     if notice:
         body.append(f'<div class="notice">{escape(notice)}</div>')
     if not channels:
-        body.append("<section><p>No updates published yet. Run <code>expo-ota publish</code>.</p></section>")
+        body.append("<section><p>No updates published yet. Run <code>otaship publish</code>.</p></section>")
     for runtime, channel in channels:
         body.append(_channel_section(ctx, runtime, channel, csrf))
     body.append("</main>")
-    return _page("expo-ota-server dashboard", "".join(body))
+    return _page("otaship dashboard", "".join(body))

@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from .app import Context
 
 MIN_TOKEN_LEN = 16
-SESSION_COOKIE = "expo_ota_session"
+SESSION_COOKIE = "otaship_session"
 SESSION_TTL = 12 * 3600
 
 
@@ -41,7 +41,7 @@ def _token_ok(ctx: Context, presented: str) -> bool:
 
 def _require_bearer(ctx: Context, request: Request) -> None:
     if len(ctx.settings.admin_token) < MIN_TOKEN_LEN:
-        raise AdminError(503, f"admin API disabled: set EXPO_OTA_ADMIN_TOKEN (>= {MIN_TOKEN_LEN} chars)")
+        raise AdminError(503, f"admin API disabled: set OTASHIP_ADMIN_TOKEN (>= {MIN_TOKEN_LEN} chars)")
     auth = request.headers.get("authorization", "")
     scheme, _, presented = auth.partition(" ")
     if scheme.lower() != "bearer" or not _token_ok(ctx, presented.strip()):
@@ -76,7 +76,7 @@ def _opt_str(data: dict[str, Any], key: str) -> str | None:
 
 # ---- session (dashboard) ---------------------------------------------------------
 def _session_key(ctx: Context) -> bytes:
-    return hashlib.sha256(b"expo-ota-session|" + ctx.settings.admin_token.encode()).digest()
+    return hashlib.sha256(b"otaship-session|" + ctx.settings.admin_token.encode()).digest()
 
 
 def make_session(ctx: Context, now: float | None = None) -> str:

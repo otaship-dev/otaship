@@ -4,18 +4,18 @@ import pathlib
 
 import pytest
 
-from expo_ota_server.config import Settings
-from expo_ota_server.protocol import Signer
+from otaship.config import Settings
+from otaship.protocol import Signer
 
 
 def test_from_env(monkeypatch, tmp_path):
-    monkeypatch.setenv("EXPO_OTA_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("EXPO_OTA_PUBLIC_URL", "https://ota.example.com/")
-    monkeypatch.setenv("EXPO_OTA_MAX_BLOB_MB", "5")
-    monkeypatch.setenv("EXPO_OTA_SECURE_COOKIES", "no")
-    monkeypatch.setenv("EXPO_OTA_WEBHOOK_URLS", "https://a.test/x, https://b.test/y,")
-    monkeypatch.setenv("EXPO_OTA_AUTO_ROLLBACK", "true")
-    monkeypatch.setenv("EXPO_OTA_AUTO_ROLLBACK_MIN_RATIO", "0.8")
+    monkeypatch.setenv("OTASHIP_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("OTASHIP_PUBLIC_URL", "https://ota.example.com/")
+    monkeypatch.setenv("OTASHIP_MAX_BLOB_MB", "5")
+    monkeypatch.setenv("OTASHIP_SECURE_COOKIES", "no")
+    monkeypatch.setenv("OTASHIP_WEBHOOK_URLS", "https://a.test/x, https://b.test/y,")
+    monkeypatch.setenv("OTASHIP_AUTO_ROLLBACK", "true")
+    monkeypatch.setenv("OTASHIP_AUTO_ROLLBACK_MIN_RATIO", "0.8")
     s = Settings.from_env()
     assert s.data_dir == tmp_path.resolve()
     assert s.public_url == "https://ota.example.com"
@@ -25,7 +25,7 @@ def test_from_env(monkeypatch, tmp_path):
     assert s.auto_rollback.enabled and s.auto_rollback.min_ratio == 0.8 and s.auto_rollback.min_devices == 50
 
 
-@pytest.mark.parametrize("name", ["EXPO_OTA_MAX_BLOB_MB", "EXPO_OTA_AUTO_ROLLBACK_MIN_RATIO"])
+@pytest.mark.parametrize("name", ["OTASHIP_MAX_BLOB_MB", "OTASHIP_AUTO_ROLLBACK_MIN_RATIO"])
 def test_from_env_rejects_garbage(monkeypatch, name):
     monkeypatch.setenv(name, "lots")
     with pytest.raises(ValueError, match=name):

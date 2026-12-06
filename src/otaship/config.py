@@ -70,25 +70,25 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> Settings:
-        data_dir = pathlib.Path(os.environ.get("EXPO_OTA_DATA_DIR", "./data")).resolve()
+        data_dir = pathlib.Path(os.environ.get("OTASHIP_DATA_DIR", "./data")).resolve()
         return cls(
             data_dir=data_dir,
-            admin_token=os.environ.get("EXPO_OTA_ADMIN_TOKEN", ""),
-            public_url=os.environ.get("EXPO_OTA_PUBLIC_URL", "").rstrip("/"),
-            asset_base_url=os.environ.get("EXPO_OTA_ASSET_BASE_URL", "").rstrip("/"),
-            signing_key_path=os.environ.get("EXPO_OTA_SIGNING_KEY", ""),
-            signing_keyid=os.environ.get("EXPO_OTA_SIGNING_KEYID", "main"),
-            default_channel=os.environ.get("EXPO_OTA_DEFAULT_CHANNEL", "production"),
-            max_blob_bytes=_env_int("EXPO_OTA_MAX_BLOB_MB", 100) * 1024 * 1024,
-            history_max=_env_int("EXPO_OTA_HISTORY_MAX", 100),
-            secure_cookies=_env_bool("EXPO_OTA_SECURE_COOKIES", True),
-            webhook_urls=_env_list("EXPO_OTA_WEBHOOK_URLS"),
-            webhook_secret=os.environ.get("EXPO_OTA_WEBHOOK_SECRET", ""),
+            admin_token=os.environ.get("OTASHIP_ADMIN_TOKEN", ""),
+            public_url=os.environ.get("OTASHIP_PUBLIC_URL", "").rstrip("/"),
+            asset_base_url=os.environ.get("OTASHIP_ASSET_BASE_URL", "").rstrip("/"),
+            signing_key_path=os.environ.get("OTASHIP_SIGNING_KEY", ""),
+            signing_keyid=os.environ.get("OTASHIP_SIGNING_KEYID", "main"),
+            default_channel=os.environ.get("OTASHIP_DEFAULT_CHANNEL", "production"),
+            max_blob_bytes=_env_int("OTASHIP_MAX_BLOB_MB", 100) * 1024 * 1024,
+            history_max=_env_int("OTASHIP_HISTORY_MAX", 100),
+            secure_cookies=_env_bool("OTASHIP_SECURE_COOKIES", True),
+            webhook_urls=_env_list("OTASHIP_WEBHOOK_URLS"),
+            webhook_secret=os.environ.get("OTASHIP_WEBHOOK_SECRET", ""),
             auto_rollback=AutoRollbackSettings(
-                enabled=_env_bool("EXPO_OTA_AUTO_ROLLBACK", False),
-                min_devices=_env_int("EXPO_OTA_AUTO_ROLLBACK_MIN_DEVICES", 50),
-                min_ratio=_env_float("EXPO_OTA_AUTO_ROLLBACK_MIN_RATIO", 0.5),
-                grace_seconds=_env_int("EXPO_OTA_AUTO_ROLLBACK_GRACE_SECONDS", 6 * 3600),
-                min_gap_seconds=_env_int("EXPO_OTA_AUTO_ROLLBACK_MIN_GAP_SECONDS", 60),
+                enabled=_env_bool("OTASHIP_AUTO_ROLLBACK", False),
+                min_devices=_env_int("OTASHIP_AUTO_ROLLBACK_MIN_DEVICES", 50),
+                min_ratio=_env_float("OTASHIP_AUTO_ROLLBACK_MIN_RATIO", 0.5),
+                grace_seconds=_env_int("OTASHIP_AUTO_ROLLBACK_GRACE_SECONDS", 6 * 3600),
+                min_gap_seconds=_env_int("OTASHIP_AUTO_ROLLBACK_MIN_GAP_SECONDS", 60),
             ),
         )

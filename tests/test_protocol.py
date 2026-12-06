@@ -175,7 +175,7 @@ def test_v0_manifest_is_signed(make_client, signing, dist):
 
 
 def test_accept_negotiation(make_client, signing, dist):
-    from expo_ota_server.app import negotiate
+    from otaship.app import negotiate
 
     assert negotiate("") == "multipart/mixed"
     assert negotiate("multipart/mixed,application/expo+json,application/json") == "multipart/mixed"

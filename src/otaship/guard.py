@@ -24,7 +24,7 @@ from .config import AutoRollbackSettings
 from .store import Conflict, StoreError, UpdateStore
 from .telemetry import HealthStats, Telemetry
 
-log = logging.getLogger("expo_ota_server")
+log = logging.getLogger("otaship")
 
 
 class RolloutGuard:

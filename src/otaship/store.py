@@ -41,7 +41,7 @@ from .validation import (
     validate_update_doc,
 )
 
-log = logging.getLogger("expo_ota_server")
+log = logging.getLogger("otaship")
 
 EventHook = Callable[[str, dict[str, Any]], None]
 

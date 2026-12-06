@@ -27,7 +27,7 @@ from .telemetry import Telemetry
 from .validation import PLATFORMS, UUID_RE, valid_blob_name, valid_channel, valid_runtime
 from .webhooks import WebhookDispatcher
 
-log = logging.getLogger("expo_ota_server")
+log = logging.getLogger("otaship")
 
 NO_STORE = "private, no-store, max-age=0"
 IMMUTABLE = "public, max-age=31536000, immutable"
@@ -165,7 +165,7 @@ def _asset_base(ctx: Context, request: Request) -> str:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     ctx = build_context(settings)
-    app = FastAPI(title="expo-ota-server", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="otaship", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.ctx = ctx
 
     @app.get("/healthz")

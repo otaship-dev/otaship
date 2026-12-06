@@ -1,7 +1,7 @@
 # Storage layout and backends
 
 ```
-$EXPO_OTA_DATA_DIR/
+$OTASHIP_DATA_DIR/
   blobs/<md5><ext>                                   immutable, content-addressed assets
   updates/<runtime>/<channel>/index.json             active, previous, candidate, directive, history
   updates/<runtime>/<channel>/<group>/update.json    one registered update group
@@ -27,7 +27,7 @@ $EXPO_OTA_DATA_DIR/
 `lock`). For S3 / R2 / GCS, the usual split is:
 
 - implement the blob methods against the object store (`blob_path` returns `None`, and the
-  `/assets` route should then redirect to `EXPO_OTA_ASSET_BASE_URL`, or you serve assets straight
+  `/assets` route should then redirect to `OTASHIP_ASSET_BASE_URL`, or you serve assets straight
   from the bucket/CDN and never hit `/assets`);
 - keep metadata on local disk (it is small), so `flock` and atomic renames keep working.
 

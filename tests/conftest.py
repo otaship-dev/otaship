@@ -11,10 +11,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from expo_ota_server.app import create_app
-from expo_ota_server.cli import _sha256_b64url, describe_export
-from expo_ota_server.config import AutoRollbackSettings, Settings
-from expo_ota_server.protocol import generate_signing_material
+from otaship.app import create_app
+from otaship.cli import _sha256_b64url, describe_export
+from otaship.config import AutoRollbackSettings, Settings
+from otaship.protocol import generate_signing_material
 
 TOKEN = "test-admin-token-0123456789abcdef"
 AUTH = {"authorization": f"Bearer {TOKEN}"}

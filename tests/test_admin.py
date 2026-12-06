@@ -4,7 +4,7 @@ import hashlib
 import re
 
 from conftest import AUTH, RUNTIME, TOKEN, admin, upload_and_register
-from expo_ota_server.cli import _sha256_b64url
+from otaship.cli import _sha256_b64url
 
 BLOB = b"some asset bytes"
 NAME = hashlib.md5(BLOB).hexdigest() + ".png"
@@ -67,7 +67,7 @@ def test_channel_listing(client, dist):
 # ---- dashboard -------------------------------------------------------------------------
 def _login(client) -> str:
     r = client.post("/admin/login", data={"token": TOKEN}, follow_redirects=False)
-    assert r.status_code == 303 and "expo_ota_session" in r.headers["set-cookie"]
+    assert r.status_code == 303 and "otaship_session" in r.headers["set-cookie"]
     assert "HttpOnly" in r.headers["set-cookie"] and "SameSite=strict" in r.headers["set-cookie"]
     page = client.get("/admin").text
     return re.search(r'name="csrf" value="([0-9a-f]+)"', page).group(1)
@@ -81,7 +81,7 @@ def test_dashboard_requires_login(client):
     r = client.post("/admin/login", data={"token": "wrong"}, follow_redirects=False)
     assert r.headers["location"] == "/admin?e=1" and "set-cookie" not in r.headers
     assert client.post("/admin/action", data={"action": "promote"}).status_code == 403
-    client.cookies.set("expo_ota_session", "9999999999.aa.bb", path="/admin")
+    client.cookies.set("otaship_session", "9999999999.aa.bb", path="/admin")
     assert "Admin token" in client.get("/admin").text
 
 

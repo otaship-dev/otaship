@@ -1,4 +1,4 @@
-"""`expo-ota` command line: init, publish, rollback, rollout, status, serve."""
+"""`otaship` command line: init, publish, rollback, rollout, status, serve."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import httpx
 
 from . import __version__
 
-CONFIG_FILE = ".expo-ota.json"
+CONFIG_FILE = ".otaship.json"
 LAUNCH_CONTENT_TYPE = "application/javascript"
 _EXTRA_TYPES = {".ttf": "font/ttf", ".otf": "font/otf", ".woff": "font/woff", ".woff2": "font/woff2",
                 ".hbc": "application/javascript", ".json": "application/json", ".mp3": "audio/mpeg",
@@ -70,12 +70,12 @@ def _call(client: httpx.Client, method: str, url: str, **kwargs: Any) -> dict[st
 
 def _client(args: argparse.Namespace) -> httpx.Client:
     cfg = _load_config(pathlib.Path(args.project_dir))
-    server = args.server or os.environ.get("EXPO_OTA_SERVER") or cfg.get("server")
-    token = os.environ.get("EXPO_OTA_ADMIN_TOKEN", "")
+    server = args.server or os.environ.get("OTASHIP_SERVER") or cfg.get("server")
+    token = os.environ.get("OTASHIP_ADMIN_TOKEN", "")
     if not server:
-        raise CliError("no server URL: pass --server, set EXPO_OTA_SERVER or run `expo-ota init`")
+        raise CliError("no server URL: pass --server, set OTASHIP_SERVER or run `otaship init`")
     if not token:
-        raise CliError("set EXPO_OTA_ADMIN_TOKEN (the server's admin token)")
+        raise CliError("set OTASHIP_ADMIN_TOKEN (the server's admin token)")
     return make_client(server, token)
 
 
@@ -183,7 +183,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         snippet["updates"]["codeSigningCertificate"] = "./keys/certificate.pem"
         snippet["updates"]["codeSigningMetadata"] = {"keyid": "main", "alg": "rsa-v1_5-sha256"}
         print(f"wrote {keys}/certificate.pem (commit it) and private-key.pem (copy it to the server and set "
-              "EXPO_OTA_SIGNING_KEY; never commit it)")
+              "OTASHIP_SIGNING_KEY; never commit it)")
     print("Add to the `expo` section of app.json:\n" + json.dumps(snippet, indent=2))
     return 0
 
@@ -229,7 +229,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
             idx = _call(client, "POST", f"{base}/stage", json=body)["index"]
             cand = idx.get("candidate") or {}
             if cand.get("group") == group:
-                print(f"rollout started at {args.rollout}%; promote with `expo-ota rollout promote`")
+                print(f"rollout started at {args.rollout}%; promote with `otaship rollout promote`")
             else:
                 print("first update on this channel: activated for everyone")
         else:
@@ -293,25 +293,25 @@ def cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
     if args.data_dir:
-        os.environ["EXPO_OTA_DATA_DIR"] = args.data_dir
-    uvicorn.run("expo_ota_server.app:create_app", factory=True, host=args.host, port=args.port,
+        os.environ["OTASHIP_DATA_DIR"] = args.data_dir
+    uvicorn.run("otaship.app:create_app", factory=True, host=args.host, port=args.port,
                 proxy_headers=True, forwarded_allow_ips=args.forwarded_allow_ips)
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="expo-ota", description="Self-hosted Expo updates.")
-    parser.add_argument("--version", action="version", version=f"expo-ota {__version__}")
+    parser = argparse.ArgumentParser(prog="otaship", description="Self-hosted Expo updates.")
+    parser.add_argument("--version", action="version", version=f"otaship {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     def common(p: argparse.ArgumentParser, runtime: bool = False) -> None:
-        p.add_argument("--server", help="server URL (or EXPO_OTA_SERVER / .expo-ota.json)")
+        p.add_argument("--server", help="server URL (or OTASHIP_SERVER / .otaship.json)")
         p.add_argument("--channel", help="channel name (default: production)")
         p.add_argument("--project-dir", default=".", help="Expo project directory")
         if runtime:
             p.add_argument("--runtime-version", required=True)
 
-    p = sub.add_parser("init", help="write .expo-ota.json and print app.json settings")
+    p = sub.add_parser("init", help="write .otaship.json and print app.json settings")
     common(p)
     p.add_argument("--signing", action="store_true", help="also generate a code signing key + certificate")
     p.set_defaults(func=cmd_init)
@@ -352,7 +352,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("serve", help="run the update server")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
-    p.add_argument("--data-dir", help="storage directory (or EXPO_OTA_DATA_DIR)")
+    p.add_argument("--data-dir", help="storage directory (or OTASHIP_DATA_DIR)")
     p.add_argument("--forwarded-allow-ips", default="127.0.0.1", help="trusted reverse proxy IPs")
     p.set_defaults(func=cmd_serve)
     return parser

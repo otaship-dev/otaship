@@ -30,7 +30,7 @@ from typing import Any
 
 import httpx
 
-log = logging.getLogger("expo_ota_server")
+log = logging.getLogger("otaship")
 
 EVENTS = ("publish", "activate", "stage", "promote", "abort", "rollback", "rollback_embedded", "auto_rollback")
 
@@ -64,7 +64,7 @@ class WebhookDispatcher:
         self._queue: queue.Queue[tuple[str, bytes, int] | None] = queue.Queue(maxsize=1000)
         self._thread: threading.Thread | None = None
         if self.urls and not self.secret:
-            raise ValueError("EXPO_OTA_WEBHOOK_SECRET is required when webhook URLs are configured")
+            raise ValueError("OTASHIP_WEBHOOK_SECRET is required when webhook URLs are configured")
 
     @property
     def enabled(self) -> bool:
@@ -83,7 +83,7 @@ class WebhookDispatcher:
 
     def _ensure_thread(self) -> None:
         if self._thread is None or not self._thread.is_alive():
-            self._thread = threading.Thread(target=self._run, name="expo-ota-webhooks", daemon=True)
+            self._thread = threading.Thread(target=self._run, name="otaship-webhooks", daemon=True)
             self._thread.start()
 
     def _run(self) -> None:
@@ -99,9 +99,9 @@ class WebhookDispatcher:
                 self._queue.task_done()
 
     def deliver(self, client: httpx.Client, event: str, body: bytes, ts: int) -> None:
-        headers = {"content-type": "application/json", "user-agent": "expo-ota-server-webhooks",
-                   "x-expo-ota-event": event, "x-expo-ota-timestamp": str(ts),
-                   "x-expo-ota-signature": sign(self.secret, ts, body)}
+        headers = {"content-type": "application/json", "user-agent": "otaship-webhooks",
+                   "x-otaship-event": event, "x-otaship-timestamp": str(ts),
+                   "x-otaship-signature": sign(self.secret, ts, body)}
         for url in self.urls:
             for attempt in range(1, self.attempts + 1):
                 try:

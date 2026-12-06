@@ -9,9 +9,9 @@ from collections import Counter
 import pytest
 
 from conftest import RUNTIME, admin, check, upload_and_register
-from expo_ota_server.storage import LocalStorage, StorageError
-from expo_ota_server.store import UpdateStore, rollout_bucket
-from expo_ota_server.validation import parse_iso, validate_update_doc
+from otaship.storage import LocalStorage, StorageError
+from otaship.store import UpdateStore, rollout_bucket
+from otaship.validation import parse_iso, validate_update_doc
 
 
 def test_bucket_is_deterministic_and_uniform():
@@ -39,7 +39,7 @@ def test_register_is_idempotent_and_rejects_changed_content(client, dist):
 
 def test_register_rejects_missing_blob_and_reused_update_id(client, dist, dist2):
     from conftest import AUTH
-    from expo_ota_server.cli import describe_export
+    from otaship.cli import describe_export
 
     upd = upload_and_register(client, dist)
     platforms, _ = describe_export(dist2, ["android", "ios"])
@@ -249,7 +249,7 @@ def test_guard_abort_respects_disabled_auto_rollback(client, dist, dist2):
     b = upload_and_register(client, dist2)
     admin(client, "stage", {"group": b["group"], "percent": 10, "auto_rollback": False})
     store = client.app.state.ctx.store
-    from expo_ota_server.store import Conflict
+    from otaship.store import Conflict
 
     with pytest.raises(Conflict):
         store.abort(RUNTIME, "production", b["group"], action="auto_rollback", require_auto_rollback=True)
@@ -273,7 +273,7 @@ def test_validate_update_doc_problems():
 def test_created_at_is_strictly_newer_at_millisecond_precision(client, dist, monkeypatch):
     import datetime as dt
 
-    from expo_ota_server import store as store_mod
+    from otaship import store as store_mod
 
     a = upload_and_register(client, dist)
     admin(client, "activate", {"group": a["group"]})

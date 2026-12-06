@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from conftest import admin, upload_and_register
-from expo_ota_server.webhooks import WebhookDispatcher, sign, verify
+from otaship.webhooks import WebhookDispatcher, sign, verify
 
 SECRET = "webhook-secret"
 
@@ -49,9 +49,9 @@ def test_events_are_delivered_signed(make_client, dist, dist2):
 
     events = []
     for req in received[1:]:
-        assert verify(SECRET, req.headers["x-expo-ota-timestamp"], req.content, req.headers["x-expo-ota-signature"])
+        assert verify(SECRET, req.headers["x-otaship-timestamp"], req.content, req.headers["x-otaship-signature"])
         payload = json.loads(req.content)
-        assert payload["event"] == req.headers["x-expo-ota-event"]
+        assert payload["event"] == req.headers["x-otaship-event"]
         events.append(payload["event"])
     assert events == ["publish", "activate", "publish", "stage", "abort", "rollback_embedded"]
     assert json.loads(received[-1].content)["data"]["channel"] == "production"

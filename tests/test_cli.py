@@ -5,7 +5,7 @@ import json
 import pytest
 
 from conftest import AUTH, TOKEN, check, make_dist, parse_multipart
-from expo_ota_server import cli
+from otaship import cli
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def wired(client, monkeypatch, tmp_path):
 
     client.headers["authorization"] = f"Bearer {TOKEN}"
     monkeypatch.setattr(cli, "make_client", lambda server, token: _Ctx())
-    monkeypatch.setenv("EXPO_OTA_ADMIN_TOKEN", TOKEN)
+    monkeypatch.setenv("OTASHIP_ADMIN_TOKEN", TOKEN)
     cfg = tmp_path / "expo.json"
     cfg.write_text(json.dumps({"name": "demo", "slug": "demo", "runtimeVersion": "2.0.0"}))
     return client, cfg
@@ -82,10 +82,10 @@ def test_publish_errors(wired, tmp_path, capsys, monkeypatch):
     assert _publish(tmp_path, cfg) == 1
     assert "--runtime-version" in capsys.readouterr().err
 
-    monkeypatch.delenv("EXPO_OTA_ADMIN_TOKEN")
+    monkeypatch.delenv("OTASHIP_ADMIN_TOKEN")
     assert cli.main(["status", "--server", "x", "--project-dir", str(tmp_path)]) == 1
-    monkeypatch.setenv("EXPO_OTA_ADMIN_TOKEN", "t")
-    monkeypatch.delenv("EXPO_OTA_SERVER", raising=False)
+    monkeypatch.setenv("OTASHIP_ADMIN_TOKEN", "t")
+    monkeypatch.delenv("OTASHIP_SERVER", raising=False)
     assert cli.main(["status", "--project-dir", str(tmp_path)]) == 1
     assert "no server URL" in capsys.readouterr().err
 
@@ -107,11 +107,11 @@ def test_init_with_signing(tmp_path, capsys):
     assert '"url": "https://ota.example.com/manifest"' in out
     assert '"expo-channel-name": "production"' in out and "codeSigningMetadata" in out
     assert (tmp_path / "keys/private-key.pem").stat().st_mode & 0o777 == 0o600
-    assert json.loads((tmp_path / ".expo-ota.json").read_text())["server"] == "https://ota.example.com"
+    assert json.loads((tmp_path / ".otaship.json").read_text())["server"] == "https://ota.example.com"
     assert cli.main(["init", "--project-dir", str(tmp_path), "--signing"]) == 1  # never overwrite keys
 
 
 def test_version_flag(capsys):
     with pytest.raises(SystemExit):
         cli.main(["--version"])
-    assert "expo-ota" in capsys.readouterr().out
+    assert "otaship" in capsys.readouterr().out

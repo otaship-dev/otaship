@@ -15,7 +15,7 @@ from typing import Any
 
 from .validation import blob_name
 
-log = logging.getLogger("expo_ota_server")
+log = logging.getLogger("otaship")
 
 SIGNATURE_ALG = "rsa-v1_5-sha256"
 
@@ -56,7 +56,7 @@ def build_manifest(doc: dict[str, Any], platform: str, channel: str, asset_base:
 
 def multipart(parts: list[tuple[str, bytes, dict[str, str]]]) -> tuple[bytes, str]:
     """Encode `[(part name, JSON bytes, extra headers)]` as multipart/mixed. Returns (body, boundary)."""
-    boundary = "expo-ota-" + secrets.token_hex(16)
+    boundary = "otaship-" + secrets.token_hex(16)
     chunks: list[bytes] = []
     for name, body, headers in parts:
         lines = [f'Content-Disposition: form-data; name="{name}"', "Content-Type: application/json; charset=utf-8"]
@@ -118,7 +118,7 @@ class Signer:
         return {"expo-signature": self.signature_header(body)} if self.enabled else {}
 
 
-def generate_signing_material(common_name: str = "expo-ota-server", days: int = 3650) -> tuple[bytes, bytes, bytes]:
+def generate_signing_material(common_name: str = "otaship", days: int = 3650) -> tuple[bytes, bytes, bytes]:
     """Return (private key PEM, public key PEM, self-signed code-signing certificate PEM).
 
     The certificate matches what expo-updates expects in `codeSigningCertificate`
