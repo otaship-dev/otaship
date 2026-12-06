@@ -186,6 +186,8 @@ def test_accept_negotiation(make_client, signing, dist):
     # the most specific range wins: an explicit q=0 is not overridden by */*
     assert negotiate("multipart/mixed;q=0, */*;q=0.5") == "application/expo+json"
     assert negotiate("application/json, application/expo+json;q=0") == "application/json"
+    assert negotiate("multipart/mixed;q=NaN, application/json") == "application/json"
+    assert negotiate("multipart/mixed;q=7") is None
 
     client = make_client(signing_key_path=signing["key_path"])
     upd = upload_and_register(client, dist)
@@ -200,3 +202,12 @@ def test_accept_negotiation(make_client, signing, dist):
     # multipart is acceptable (just less preferred): the directive is still delivered
     r = check(client, accept="application/json, multipart/mixed;q=0.5")
     assert json.loads(parse_multipart(r)["directive"][1])["type"] == "rollBackToEmbedded"
+
+
+def test_multiple_accept_headers_are_combined(client, dist):
+    upd = upload_and_register(client, dist)
+    admin(client, "activate", {"group": upd["group"]})
+    r = client.get("/manifest", headers=[("expo-platform", "android"), ("expo-runtime-version", "1.0.0"),
+                                         ("expo-protocol-version", "1"), ("accept", "text/html"),
+                                         ("accept", "application/json")])
+    assert r.status_code == 200 and r.json()["id"] == upd["platforms"]["android"]["id"]

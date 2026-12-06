@@ -120,6 +120,8 @@ def accept_weights(accept: str) -> dict[str, float]:
                     q = float(param[2:])
                 except ValueError:
                     q = 0.0
+                if not 0.0 <= q <= 1.0:  # also rejects NaN
+                    q = 0.0
         if media:
             ranges.append((media.lower(), q))
     weights = {}
@@ -180,8 +182,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         current = (h.get("expo-current-update-id") or "").lower()
         embedded = (h.get("expo-embedded-update-id") or "").lower()
         expect_signature = bool(h.get("expo-expect-signature"))
-        fmt = negotiate(h.get("accept", "")) if proto >= 1 else "application/json"
-        multipart_ok = proto >= 1 and accept_weights(h.get("accept", ""))[_MULTIPART] > 0
+        accept = ",".join(h.getlist("accept"))
+        fmt = negotiate(accept) if proto >= 1 else "application/json"
+        multipart_ok = proto >= 1 and accept_weights(accept)[_MULTIPART] > 0
         if fmt is None:
             return _error(406, "Accept must allow multipart/mixed or application/expo+json", proto)
 
