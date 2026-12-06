@@ -148,11 +148,9 @@ def _expo_config(args: argparse.Namespace) -> dict[str, Any]:
 def _runtime_version(args: argparse.Namespace, config: dict[str, Any], platforms: list[str]) -> str:
     if args.runtime_version:
         return args.runtime_version
-    values = {(config.get(p) or {}).get("runtimeVersion", config.get("runtimeVersion")) for p in platforms}
-    if len(values) == 1:
-        value = values.pop()
-        if isinstance(value, str) and value:
-            return value
+    values = [(config.get(p) or {}).get("runtimeVersion", config.get("runtimeVersion")) for p in platforms]
+    if values and all(isinstance(v, str) and v for v in values) and len(set(values)) == 1:
+        return values[0]
     raise CliError("could not determine a single string runtimeVersion from the expo config; "
                    "pass --runtime-version (runtime policies such as fingerprint are resolved at build time)")
 

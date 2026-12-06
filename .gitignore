@@ -13,3 +13,4 @@ data/
 keys/
 *.pem
 .expo-ota.json
+.omc/

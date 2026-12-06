@@ -92,8 +92,8 @@ def signing(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
 @pytest.fixture
 def make_client(tmp_path: pathlib.Path):
     def _make(**overrides: Any) -> TestClient:
-        settings = Settings(data_dir=tmp_path / "data", admin_token=TOKEN, public_url="https://ota.test",
-                            secure_cookies=False, **overrides)
+        kwargs = {"admin_token": TOKEN, "public_url": "https://ota.test", "secure_cookies": False, **overrides}
+        settings = Settings(data_dir=tmp_path / "data", **kwargs)
         return TestClient(create_app(settings))
     return _make
 
