@@ -1,0 +1,10 @@
+.venv/
+.git/
+.pytest_cache/
+.ruff_cache/
+.omc/
+data/
+dist/
+build/
+**/__pycache__/
+tests/
